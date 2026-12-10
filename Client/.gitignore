@@ -1,0 +1,17 @@
+# Dependencies
+**/node_modules/
+
+# Next.js build output
+**/.next/
+**/out/
+
+# Local environment files (keep the example template in Git)
+.env
+.env.*
+!.env.example
+
+# Local and generated files
+.DS_Store
+*.log
+coverage/
+.vercel/
