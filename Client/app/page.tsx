@@ -17,7 +17,7 @@ type Message = { role: "user" | "assistant"; text: string; sources?: Source[] };
 export default function Home() {
   const [token, setToken] = useState("");
   const [docs, setDocs] = useState<Doc[]>([]);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -47,13 +47,14 @@ export default function Home() {
   const refreshDocs = useCallback(async () => {
     if (!token) return;
     const data = await request("/documents");
-    const list = Array.isArray(data)
-      ? data
-      : data &&
-          typeof data === "object" &&
-          "documents" in data &&
-          Array.isArray(data.documents)
-        ? data.documents
+    const payload = data?.data ?? data;
+    const list = Array.isArray(payload)
+      ? payload
+      : payload &&
+          typeof payload === "object" &&
+          "documents" in payload &&
+          Array.isArray(payload.documents)
+        ? payload.documents
         : null;
     if (!list) {
       throw new Error(
@@ -61,9 +62,7 @@ export default function Home() {
       );
     }
     setDocs(list);
-    setSelected((prev) =>
-      prev.filter((id) => list.some((d: Doc) => d.id === id)),
-    );
+    setSelected((prev) => (list.some((d: Doc) => d.id === prev) ? prev : null));
   }, [token, request]);
 
   useEffect(() => {
@@ -96,12 +95,20 @@ export default function Home() {
     setBusy(true);
     try {
       const form = new FormData();
-      form.append("file", file);
-      const doc = await request("/documents/upload", {
+      form.append("document", file);
+      const response = await request("/documents/upload", {
         method: "POST",
         body: form,
       });
-      setNotice(`Uploaded ${doc.name}; indexed ${doc.chunkCount} text chunks.`);
+      const doc = response?.data;
+      if (!doc || typeof doc.id !== "string") {
+        throw new Error("Invalid response from /documents/upload.");
+      }
+      const chunkNotice =
+        typeof doc.chunkCount === "number"
+          ? `; indexed ${doc.chunkCount} text chunks`
+          : "";
+      setNotice(`Uploaded ${doc.name || file.name}${chunkNotice}.`);
       setFile(null);
       await refreshDocs();
     } catch (e) {
@@ -117,7 +124,7 @@ export default function Home() {
     setBusy(true);
     try {
       await request(`/documents/${id}`, { method: "DELETE" });
-      setSelected((prev) => prev.filter((x) => x !== id));
+      setSelected((prev) => (prev === id ? null : prev));
       await refreshDocs();
       setNotice("Document and associated chunks deleted.");
     } catch (e) {
@@ -136,10 +143,17 @@ export default function Home() {
     setError("");
     setBusy(true);
     try {
-      const data = await request("/chat", {
+      const response = await request("/chat", {
         method: "POST",
-        body: JSON.stringify({ question: q, documentIds: selected }),
+        body: JSON.stringify({
+          question: q,
+          ...(selected ? { documentId: selected } : {}),
+        }),
       });
+      const data = response?.data ?? response;
+      if (!data || typeof data.answer !== "string") {
+        throw new Error("Invalid response from /chat: expected an answer.");
+      }
       const sources = data.sources ?? [];
       if (!Array.isArray(sources)) {
         throw new Error("Invalid response from /chat: expected a source list.");
@@ -159,7 +173,7 @@ export default function Home() {
     window.sessionStorage.removeItem("virallens-token");
     setToken("");
     setDocs([]);
-    setSelected([]);
+    setSelected(null);
     setMessages([]);
     setNotice("");
   }
@@ -235,13 +249,9 @@ export default function Home() {
                     <label className="flex cursor-pointer items-start gap-2">
                       <input
                         type="checkbox"
-                        checked={selected.includes(doc.id)}
+                        checked={selected === doc.id}
                         onChange={(e) =>
-                          setSelected((prev) =>
-                            e.target.checked
-                              ? [...prev, doc.id]
-                              : prev.filter((id) => id !== doc.id),
-                          )
+                          setSelected(e.target.checked ? doc.id : null)
                         }
                         className="mt-1"
                       />
@@ -265,7 +275,7 @@ export default function Home() {
                 ))}
               </div>
               <p className="mt-3 text-xs text-slate-500">
-                Select documents to narrow the search. With none selected, all
+                Select one document to narrow the search. With none selected, all
                 your documents are searched.
               </p>
             </section>
