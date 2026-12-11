@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Message } from "../types";
 
@@ -18,6 +18,12 @@ export default function ChatPanel({
   onAsk,
 }: ChatPanelProps) {
   const [question, setQuestion] = useState("");
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = messagesContainerRef.current;
+    if (container) container.scrollTop = container.scrollHeight;
+  }, [messages, loading]);
 
   function submitQuestion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -28,7 +34,7 @@ export default function ChatPanel({
   }
 
   return (
-    <section className="flex min-h-[650px] flex-col rounded-2xl border bg-white">
+    <section className="flex h-[70vh] min-h-[24rem] max-h-[800px] min-w-0 flex-col rounded-2xl border bg-white">
       <div className="border-b p-5">
         <h2 className="font-semibold">Ask your documents</h2>
         <p className="mt-1 text-sm text-slate-600">
@@ -36,7 +42,10 @@ export default function ChatPanel({
           should say so.
         </p>
       </div>
-      <div className="flex-1 space-y-4 overflow-y-auto p-5">
+      <div
+        ref={messagesContainerRef}
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5"
+      >
         {messages.length === 0 && (
           <div className="rounded-xl bg-slate-50 p-5 text-sm text-slate-600">
             <p className="font-medium text-slate-800">Try a question like:</p>

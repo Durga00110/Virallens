@@ -21,6 +21,19 @@ If you need to override the local API address, copy `.env.example` to `.env.loca
 
 Open [http://localhost:3000](http://localhost:3000). The API must be running and reachable from the browser. The development server reloads source changes automatically.
 
+## What not to do while using ViralLens
+
+- Do not upload files other than PDFs, or upload password-protected, damaged, or image-only/scanned PDFs. ViralLens is intended for text-based PDFs, and the server enforces the configured upload limit.
+- Do not upload confidential, sensitive, or otherwise restricted documents unless you are authorized to process and store them in the connected API.
+- Do not share account passwords or bearer tokens. ViralLens stores the current login token in browser session storage.
+- Do not select more than one document at a time. The document selection is a single-document filter; with no document selected, chat searches all uploaded documents.
+- Do not expect chat answers to cover topics that are not present in your uploaded documents. Ask specific questions and verify the cited excerpts and page numbers.
+- Do not treat a generated answer as a substitute for reviewing the source document or for professional legal, medical, financial, or other expert advice.
+- Do not assume that answers or sources are always complete or current. Check the original PDF before making important decisions.
+- Do not put passwords, API keys, or other secrets in `NEXT_PUBLIC_API_URL` or any other `NEXT_PUBLIC_*` environment variable.
+- Do not use `http://localhost:8080/api` as the API address for a deployed Netlify site; it points to the visitor's own device rather than your API server.
+- Do not delete a document unless you intend to remove the document and its indexed chunks permanently.
+
 ## Environment configuration
 
 | Variable | Required | Description |
