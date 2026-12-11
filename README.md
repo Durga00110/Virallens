@@ -1,6 +1,6 @@
-# ViralLens Web Client
+# ViralLens Frontend
 
-The ViralLens client is a Next.js 15 application using the App Router, React, TypeScript, and Tailwind CSS. It provides account access, PDF uploads, document management, and document-grounded chat through the ViralLens API.
+The repository root is the Next.js 15 frontend project. It uses the App Router, React, TypeScript, and Tailwind CSS to provide account access, PDF uploads, document management, and document-grounded chat through the ViralLens API.
 
 ## Requirements
 
@@ -10,7 +10,7 @@ The ViralLens client is a Next.js 15 application using the App Router, React, Ty
 
 ## Local development
 
-Run these commands from the `Client` directory:
+Run these commands from the repository root:
 
 ```bash
 npm ci
@@ -51,7 +51,7 @@ The API must allow browser requests from the deployed site origin through CORS. 
 
 ## Commands
 
-Run from `Client`:
+Run from the repository root:
 
 ```bash
 npm run dev       # Start the local development server
@@ -64,7 +64,7 @@ For a local production check, set `NEXT_PUBLIC_API_URL` in `.env.local`, run `np
 
 ## Netlify deployment
 
-1. Connect the repository to Netlify and set the site's **Base directory** to `Client`.
+1. Connect the repository to Netlify and leave the site's **Base directory** empty so it uses the repository root.
 2. Set `NEXT_PUBLIC_API_URL` in the Netlify environment variables to the public HTTPS API base URL, including `/api`.
 3. Use `npm run build` as the build command and the Netlify Next.js runtime/framework support for the publish output.
 4. Allow the Netlify site origin in the API's CORS configuration.
@@ -75,7 +75,7 @@ Do not configure the deployed site to call a local API address such as `http://l
 ## Project structure
 
 ```text
-Client/
+.
 ├── app/
 │   ├── components/       # Document sidebar, chat panel, and delete dialog
 │   ├── auth-screen.tsx   # Sign-up and login UI
@@ -85,6 +85,7 @@ Client/
 │   ├── page.tsx          # Workspace state and API interactions
 │   └── types.ts          # Shared document and chat types
 ├── .env.example          # Local environment template
-├── package.json
-└── next.config.ts
+├── package.json          # Dependencies and commands
+├── next.config.ts
+└── tailwind.config.ts
 ```

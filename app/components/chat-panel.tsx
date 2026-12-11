@@ -63,9 +63,9 @@ export default function ChatPanel({
                   Sources
                 </p>
                 <div className="space-y-2">
-                  {message.sources.map((source) => (
+                  {message.sources.map((source, sourceIndex) => (
                     <div
-                      key={source.sourceId}
+                      key={`${source.sourceId}-${source.documentId}-${source.pageNumber}-${sourceIndex}`}
                       className="rounded-lg border bg-white p-3"
                     >
                       <p className="text-sm font-semibold">
