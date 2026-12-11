@@ -14,14 +14,45 @@ type Source = {
 };
 type Message = { role: "user" | "assistant"; text: string; sources?: Source[] };
 
+function normalizeDocument(value: unknown): Doc {
+  if (!value || typeof value !== "object") {
+    throw new Error("Invalid document in /documents response.");
+  }
+
+  const id =
+    "_id" in value && typeof value._id === "string"
+      ? value._id
+      : "id" in value && typeof value.id === "string"
+        ? value.id
+        : null;
+  if (!id) {
+    throw new Error("Document response is missing its ID.");
+  }
+
+  return {
+    id,
+    name: "name" in value && typeof value.name === "string" ? value.name : id,
+    chunkCount:
+      "chunkCount" in value && typeof value.chunkCount === "number"
+        ? value.chunkCount
+        : 0,
+    createdAt:
+      "createdAt" in value && typeof value.createdAt === "string"
+        ? value.createdAt
+        : "",
+  };
+}
+
 export default function Home() {
   const [token, setToken] = useState("");
   const [docs, setDocs] = useState<Doc[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Doc | null>(null);
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
+  const [chatLoading, setChatLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const request = useCallback(
@@ -48,7 +79,7 @@ export default function Home() {
     if (!token) return;
     const data = await request("/documents");
     const payload = data?.data ?? data;
-    const list = Array.isArray(payload)
+    const list: unknown[] | null = Array.isArray(payload)
       ? payload
       : payload &&
           typeof payload === "object" &&
@@ -61,8 +92,11 @@ export default function Home() {
         "Invalid response from /documents: expected a document list.",
       );
     }
-    setDocs(list);
-    setSelected((prev) => (list.some((d: Doc) => d.id === prev) ? prev : null));
+    const documents = list.map(normalizeDocument);
+    setDocs(documents);
+    setSelected((prev) =>
+      documents.some((doc) => doc.id === prev) ? prev : null,
+    );
   }, [token, request]);
 
   useEffect(() => {
@@ -100,10 +134,7 @@ export default function Home() {
         method: "POST",
         body: form,
       });
-      const doc = response?.data;
-      if (!doc || typeof doc.id !== "string") {
-        throw new Error("Invalid response from /documents/upload.");
-      }
+      const doc = normalizeDocument(response?.data);
       const chunkNotice =
         typeof doc.chunkCount === "number"
           ? `; indexed ${doc.chunkCount} text chunks`
@@ -119,13 +150,17 @@ export default function Home() {
   }
 
   async function deleteDoc(id: string) {
-    if (!confirm("Delete this document and its indexed chunks?")) return;
+    if (!id) {
+      setError("Cannot delete this document because its ID is missing.");
+      return;
+    }
     setError("");
     setBusy(true);
     try {
       await request(`/documents/${id}`, { method: "DELETE" });
       setSelected((prev) => (prev === id ? null : prev));
       await refreshDocs();
+      setDeleteTarget(null);
       setNotice("Document and associated chunks deleted.");
     } catch (e) {
       setError((e as Error).message);
@@ -142,6 +177,7 @@ export default function Home() {
     setMessages((prev) => [...prev, { role: "user", text: q }]);
     setError("");
     setBusy(true);
+    setChatLoading(true);
     try {
       const response = await request("/chat", {
         method: "POST",
@@ -166,6 +202,7 @@ export default function Home() {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+      setChatLoading(false);
     }
   }
 
@@ -179,6 +216,7 @@ export default function Home() {
   }
 
   if (!token) return <AuthScreen onAuthenticate={authenticate} />;
+  console.log("docs", docs);
 
   return (
     <main className="min-h-screen p-4 md:p-8">
@@ -209,6 +247,54 @@ export default function Home() {
           <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
             {error}
           </p>
+        )}
+        {deleteTarget && (
+          <div
+            className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4"
+            role="presentation"
+          >
+            <section
+              aria-labelledby="delete-confirmation-title"
+              aria-describedby="delete-confirmation-description"
+              aria-modal="true"
+              className="w-full max-w-md rounded-xl border border-red-200 bg-white p-6 shadow-xl"
+              role="alertdialog"
+            >
+              <h2
+                className="text-lg font-semibold text-slate-900"
+                id="delete-confirmation-title"
+              >
+                Delete document?
+              </h2>
+              <p
+                className="mt-2 text-sm text-slate-600"
+                id="delete-confirmation-description"
+              >
+                Delete <span className="font-medium">{deleteTarget.name}</span>{" "}
+                and its indexed chunks? This action cannot be undone.
+              </p>
+              <div className="mt-5 flex justify-end gap-3">
+                <button
+                  className="rounded-lg border px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  disabled={busy}
+                  onClick={() => setDeleteTarget(null)}
+                  type="button"
+                >
+                  Cancel
+                </button>
+                <button
+                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                  disabled={busy}
+                  onClick={() => {
+                    void deleteDoc(deleteTarget.id);
+                  }}
+                  type="button"
+                >
+                  {busy ? "Deleting…" : "Delete"}
+                </button>
+              </div>
+            </section>
+          </div>
         )}
         <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
           <aside className="space-y-5">
@@ -265,7 +351,7 @@ export default function Home() {
                       </span>
                     </label>
                     <button
-                      onClick={() => deleteDoc(doc.id)}
+                      onClick={() => setDeleteTarget(doc)}
                       disabled={busy}
                       className="mt-2 text-xs text-red-700 underline"
                     >
@@ -336,6 +422,19 @@ export default function Home() {
                   )}
                 </article>
               ))}
+              {chatLoading && (
+                <div
+                  aria-live="polite"
+                  className="mr-4 flex items-center gap-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-600"
+                  role="status"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600"
+                  />
+                  <span>Searching your documents and preparing an answer…</span>
+                </div>
+              )}
             </div>
             <form onSubmit={ask} className="border-t p-4">
               <div className="flex gap-2">
