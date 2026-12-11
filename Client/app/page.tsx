@@ -46,7 +46,20 @@ export default function Home() {
 
   const refreshDocs = useCallback(async () => {
     if (!token) return;
-    const list = await request("/documents");
+    const data = await request("/documents");
+    const list = Array.isArray(data)
+      ? data
+      : data &&
+          typeof data === "object" &&
+          "documents" in data &&
+          Array.isArray(data.documents)
+        ? data.documents
+        : null;
+    if (!list) {
+      throw new Error(
+        "Invalid response from /documents: expected a document list.",
+      );
+    }
     setDocs(list);
     setSelected((prev) =>
       prev.filter((id) => list.some((d: Doc) => d.id === id)),
@@ -84,7 +97,10 @@ export default function Home() {
     try {
       const form = new FormData();
       form.append("file", file);
-      const doc = await request("/documents", { method: "POST", body: form });
+      const doc = await request("/documents/upload", {
+        method: "POST",
+        body: form,
+      });
       setNotice(`Uploaded ${doc.name}; indexed ${doc.chunkCount} text chunks.`);
       setFile(null);
       await refreshDocs();
@@ -124,9 +140,13 @@ export default function Home() {
         method: "POST",
         body: JSON.stringify({ question: q, documentIds: selected }),
       });
+      const sources = data.sources ?? [];
+      if (!Array.isArray(sources)) {
+        throw new Error("Invalid response from /chat: expected a source list.");
+      }
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", text: data.answer, sources: data.sources },
+        { role: "assistant", text: data.answer, sources },
       ]);
     } catch (e) {
       setError((e as Error).message);
